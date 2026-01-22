@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>2D Bike Racing Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Bootstrap -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+html, body {
+    margin: 0;
+    padding: 0;
+    background: #111;
+    overflow: hidden;
+    font-family: 'Segoe UI', sans-serif;
+}
+
+#gameContainer {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+}
+
+canvas {
+    background: linear-gradient(#3a3a3a, #111);
+    display: block;
+}
+
+#hud {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    color: #fff;
+    z-index: 10;
+}
+
+#hud span {
+    display: block;
+    font-size: 14px;
+}
+
+#startScreen {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, #222, #000);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    z-index: 20;
+}
+
+#startScreen button {
+    font-size: 20px;
+}
+
+.mobile-control {
+    position: absolute;
+    bottom: 0;
+    width: 50%;
+    height: 40%;
+    z-index: 15;
+}
+#leftControl { left: 0; }
+#rightControl { right: 0; }
+</style>
+</head>
+
+<body>
+
+<div id="gameContainer">
+    <canvas id="game"></canvas>
+
+    <div id="hud">
+        <span>Speed: <strong id="speed">0</strong> km/h</span>
+        <span>Score: <strong id="score">0</strong></span>
+    </div>
+
+    <div id="startScreen">
+        <div class="text-center">
+            <h1>🏍 Bike Racing</h1>
+            <p>Inspired by Traffic Rider</p>
+            <button class="btn btn-success mt-3" id="startBtn">Start Ride</button>
+        </div>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="leftControl" class="mobile-control"></div>
+    <div id="rightControl" class="mobile-control"></div>
+</div>
+
+<!-- jQuery -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+let gameRunning = false;
+let speed = 0;
+let score = 0;
+let roadOffset = 0;
+
+const bike = {
+    x: canvas.width / 2,
+    y: canvas.height - 120,
+    width: 30,
+    height: 60,
+    dx: 0
+};
+
+let obstacles = [];
+
+function spawnObstacle() {
+    obstacles.push({
+        x: canvas.width / 2 + (Math.random() * 300 - 150),
+        y: -100,
+        width: 40,
+        height: 70
+    });
+}
+
+function drawRoad() {
+    ctx.fillStyle = "#555";
+    ctx.fillRect(canvas.width/2 - 220, 0, 440, canvas.height);
+
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 4;
+
+    for (let i = 0; i < 20; i++) {
+        let y = (i * 80 + roadOffset) % canvas.height;
+        ctx.beginPath();
+        ctx.moveTo(canvas.width/2, y);
+        ctx.lineTo(canvas.width/2, y + 40);
+        ctx.stroke();
+    }
+}
+
+function drawBike() {
+    ctx.fillStyle = "#e74c3c";
+    ctx.fillRect(bike.x, bike.y, bike.width, bike.height);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(bike.x - 5, bike.y + 45, 10, 15);
+    ctx.fillRect(bike.x + 25, bike.y + 45, 10, 15);
+}
+
+function drawObstacles() {
+    ctx.fillStyle = "#3498db";
+    obstacles.forEach(o => {
+        ctx.fillRect(o.x, o.y, o.width, o.height);
+    });
+}
+
+function update() {
+    if (!gameRunning) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    roadOffset += speed;
+    drawRoad();
+
+    bike.x += bike.dx;
+    bike.x = Math.max(canvas.width/2 - 200, Math.min(canvas.width/2 + 200 - bike.width, bike.x));
+    drawBike();
+
+    obstacles.forEach(o => o.y += speed * 1.2);
+    obstacles = obstacles.filter(o => o.y < canvas.height + 100);
+
+    drawObstacles();
+
+    if (Math.random() < 0.02) spawnObstacle();
+
+    obstacles.forEach(o => {
+        if (
+            bike.x < o.x + o.width &&
+            bike.x + bike.width > o.x &&
+            bike.y < o.y + o.height &&
+            bike.y + bike.height > o.y
+        ) {
+            gameOver();
+        }
+    });
+
+    speed = Math.min(speed + 0.01, 12);
+    score += Math.floor(speed);
+
+    $("#speed").text(Math.floor(speed * 10));
+    $("#score").text(score);
+
+    requestAnimationFrame(update);
+}
+
+function gameOver() {
+    gameRunning = false;
+    $("#startScreen").fadeIn();
+}
+
+$("#startBtn").click(() => {
+    obstacles = [];
+    speed = 0;
+    score = 0;
+    bike.x = canvas.width / 2;
+    gameRunning = true;
+    $("#startScreen").fadeOut();
+    update();
+});
+
+/* Keyboard */
+$(document).keydown(e => {
+    if (e.key === "ArrowLeft") bike.dx = -5;
+    if (e.key === "ArrowRight") bike.dx = 5;
+    if (e.key === "ArrowUp") speed += 0.5;
+    if (e.key === "ArrowDown") speed -= 0.5;
+});
+$(document).keyup(() => bike.dx = 0);
+
+/* Mobile Touch */
+$("#leftControl").on("touchstart", () => bike.dx = -5);
+$("#rightControl").on("touchstart", () => bike.dx = 5);
+$("#leftControl, #rightControl").on("touchend", () => bike.dx = 0);
+</script>
+
+</body>
+</html>
